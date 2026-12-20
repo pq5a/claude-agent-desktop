@@ -1,0 +1,9 @@
+#!/bin/sh
+# Refuses the commit if staged content contains an Anthropic API key.
+# Enable with: git config core.hooksPath .githooks
+PAT="sk-""ant-"
+if git diff --cached -U0 | grep -e "$PAT" >/dev/null 2>&1; then
+  echo "pre-commit: an Anthropic API key appears in the staged changes. Commit blocked." >&2
+  exit 1
+fi
+exit 0

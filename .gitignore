@@ -1,0 +1,16 @@
+# Build output
+/target
+
+# Local data written by the app or by developers
+.trash/
+*.log
+logs/
+.env
+.env.*
+
+# Local config that may hold keys
+settings.local.json
+*.key
+
+# Working notes, not part of the project
+HANDOFF.md

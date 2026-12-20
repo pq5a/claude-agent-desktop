@@ -1,0 +1,59 @@
+name: Release
+
+# Runs when a version tag such as v0.1.0 is pushed.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Check the tag matches Cargo.toml
+        shell: bash
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Cargo.toml says $version but the tag is $GITHUB_REF_NAME." >&2
+            exit 1
+          fi
+
+      - name: Test
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: cargo test --locked
+
+      - name: Build release executable
+        run: cargo build --release --locked
+
+      - name: Stage the executable and checksums
+        shell: bash
+        run: |
+          cp target/release/claude-agent-desktop.exe "ClaudeAgent-${GITHUB_REF_NAME}.exe"
+          sha256sum "ClaudeAgent-${GITHUB_REF_NAME}.exe" > SHA256SUMS.txt
+
+      - name: Write release notes from commits since the last tag
+        shell: bash
+        run: |
+          prev=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          if [ -n "$prev" ]; then range="$prev..$GITHUB_REF_NAME"; else range="$GITHUB_REF_NAME"; fi
+          git log "$range" --pretty=format:"- %s" > RELEASE_NOTES.md
+
+      - name: Create the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "ClaudeAgent-${GITHUB_REF_NAME}.exe" SHA256SUMS.txt \
+            --title "$GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md

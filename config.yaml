@@ -1,0 +1,47 @@
+# Claude Agent Desktop configuration.
+#
+# On first launch this file is copied to %APPDATA%\ClaudeAgent\config.yaml.
+# Edit that copy; changes take effect on the next launch.
+
+# Models shown in the top-bar dropdown. The first entry is the default for new installs.
+models:
+  - id: claude-sonnet-5-5
+    label: Sonnet 5.5
+  - id: claude-opus-5-5
+    label: Opus 5.5
+  - id: claude-haiku-5-5
+    label: Haiku 5.5
+
+# Maximum output tokens per model response.
+max_tokens: 16000
+
+# Maximum tool calls (model round-trips that use tools) per request.
+max_tool_iterations: 50
+
+# Typewriter speed in characters per second (adjustable in Settings).
+typing_chars_per_second: 70
+
+# Anthropic API base URL.
+api_base: https://api.anthropic.com
+
+# GitHub repository used for update checks (owner/name).
+github_repo: pq5a/claude-agent-desktop
+
+# Estimated prices in USD per million tokens. Edit to match your plan.
+# These are estimates for the cost display, not a bill.
+pricing:
+  claude-sonnet-5-5:
+    input: 3.00
+    output: 15.00
+    cache_write: 3.75
+    cache_read: 0.30
+  claude-opus-5-5:
+    input: 15.00
+    output: 75.00
+    cache_write: 18.75
+    cache_read: 1.50
+  claude-haiku-5-5:
+    input: 1.00
+    output: 5.00
+    cache_write: 1.25
+    cache_read: 0.10
