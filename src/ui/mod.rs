@@ -2,6 +2,7 @@
 //! The UI never blocks: it drains `UiEvent`s once per frame and sends `UiCommand`s.
 
 mod anim;
+mod charfield;
 mod theme;
 
 use std::collections::HashMap;
@@ -92,8 +93,8 @@ pub struct App {
     /// Time each transcript item appeared, for its fade-in.
     item_births: Vec<f64>,
     last_input_len: usize,
-    /// The last typed character and when it was typed, for the pop above the caret.
-    pop: Option<(f64, char)>,
+    /// Per-character motion for the input box.
+    chars: charfield::CharField,
     /// Time of the last keystroke, for the input border glow.
     input_kick: f64,
 }
@@ -149,7 +150,7 @@ impl App {
             last_frame: 0.0,
             item_births: Vec::new(),
             last_input_len: 0,
-            pop: None,
+            chars: charfield::CharField::default(),
             input_kick: f64::NEG_INFINITY,
         }
     }
@@ -815,10 +816,14 @@ impl eframe::App for App {
                             });
                             let editable = !self.busy && self.has_key;
                             let width = (ui.available_width() - 100.0).max(120.0);
+                            // With motion on, the editor's own text is hidden and the
+                            // character field draws the glyphs, so each one can animate.
+                            let text_color = if motion { Color32::TRANSPARENT } else { p.text };
                             let out = ui
                                 .add_enabled_ui(editable, |ui| {
                                     egui::TextEdit::multiline(&mut self.input)
                                         .frame(Frame::NONE)
+                                        .text_color(text_color)
                                         .hint_text(
                                             "Message Claude… (Enter to send, Shift+Enter for a new line)",
                                         )
@@ -828,36 +833,22 @@ impl eframe::App for App {
                                 })
                                 .inner;
 
-                            // A character typed this frame pops up above the caret.
                             let len = self.input.chars().count();
-                            if len != self.last_input_len {
-                                if len > self.last_input_len {
-                                    if let Some(c) = self.input.chars().last() {
-                                        self.pop = Some((now, c));
-                                    }
-                                    self.input_kick = now;
-                                }
-                                self.last_input_len = len;
+                            if len > self.last_input_len {
+                                self.input_kick = now;
                             }
-                            if let (true, Some((t0, ch)), Some(cursor)) =
-                                (motion, self.pop, out.cursor_range)
-                            {
-                                let t = anim::progress(now, t0, anim::ENTER_SECS);
-                                if t < 1.0 {
-                                    let caret = out
-                                        .galley
-                                        .pos_from_cursor(cursor.primary)
-                                        .translate(out.galley_pos.to_vec2());
-                                    let lift =
-                                        6.0 + 16.0 * anim::back_out_with(t, anim::ENTER_OVERSHOOT);
-                                    let _ = ctx.debug_painter().text(
-                                        egui::pos2(caret.center().x, caret.top() - lift),
-                                        Align2::CENTER_BOTTOM,
-                                        ch.to_string(),
-                                        FontId::proportional(18.0),
-                                        with_alpha(p.accent, 1.0 - t),
-                                    );
-                                }
+                            self.last_input_len = len;
+                            let galley = out.galley.clone();
+                            let origin = out.galley_pos;
+                            let pos_of = |i: usize| charfield::galley_pos(&galley, origin, i);
+                            self.chars.sync(&self.input, now, &pos_of);
+                            if motion {
+                                self.chars.draw(
+                                    ui.painter(),
+                                    now,
+                                    &FontId::proportional(15.0),
+                                    p.text,
+                                );
                             }
 
                             if self.busy {
@@ -1406,9 +1397,9 @@ impl eframe::App for App {
                 .rev()
                 .take(3)
                 .any(|b| now - b < anim::ITEM_SECS);
-            let popping = self.pop.is_some_and(|(t, _)| now - t < anim::ENTER_SECS);
+            let typing = self.chars.is_animating(now);
             let kicked = now - self.input_kick < 0.4;
-            if typing_left || recent_item || popping || kicked {
+            if typing_left || recent_item || typing || kicked {
                 ctx.request_repaint();
             } else if self.busy {
                 ctx.request_repaint_after(Duration::from_millis(60));

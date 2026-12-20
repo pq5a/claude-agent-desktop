@@ -74,7 +74,7 @@ pub fn press_button(
 pub const ENTER_SECS: f64 = 0.42;
 const FADE_SECS: f64 = 0.15;
 pub const ENTER_OVERSHOOT: f32 = 3.2;
-const ENTER_DROP: f32 = 10.0;
+pub const ENTER_DROP: f32 = 10.0;
 /// Delay between the characters of a whole message that enters at once, in seconds.
 const STAGGER_SECS: f64 = 0.012;
 /// The longest a whole message's stagger can take. Keeps long messages from crawling in.
@@ -234,7 +234,7 @@ pub fn entrance_text(
     typewriter(ui, text, &times, now, font, color, None);
 }
 
-fn with_alpha_color(color: Color32, alpha: f32) -> Color32 {
+pub fn with_alpha_color(color: Color32, alpha: f32) -> Color32 {
     super::theme::with_alpha(color, alpha)
 }
 
